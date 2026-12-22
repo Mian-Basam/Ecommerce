@@ -10,7 +10,11 @@
 ![Express](https://img.shields.io/badge/Express-5-000000?style=for-the-badge&logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose_8-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
 
-[**Quick Start**](#quick-start) &nbsp;•&nbsp; [**Architecture**](#how-it-works) &nbsp;•&nbsp; [**Tech Stack**](#tech-stack) &nbsp;•&nbsp; [**Structure**](#project-structure)
+[**Screenshots**](#screenshots) &nbsp;•&nbsp; [**Flow Diagrams**](#architecture-and-flow) &nbsp;•&nbsp; [**Quick Start**](#quick-start) &nbsp;•&nbsp; [**API**](#how-it-works) &nbsp;•&nbsp; [**Tech Stack**](#tech-stack) &nbsp;•&nbsp; [**Structure**](#project-structure)
+
+<br />
+
+<img src="docs/screenshots/home.jpg" alt="ShopOnline home page with the hero slider" width="90%" />
 
 </div>
 
@@ -20,6 +24,9 @@
 <summary><b>Table of contents</b></summary>
 
 - [Overview](#overview)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Architecture and flow](#architecture-and-flow)
 - [Quick start](#quick-start)
 - [Prerequisites](#prerequisites)
 - [Project structure](#project-structure)
@@ -38,6 +45,222 @@ ShopOnline is a full-stack online store. It has two parts:
 - an **Express 5 + MongoDB (Mongoose)** REST API backend
 
 Shoppers can browse and search products, filter by category, open a product page, read and post reviews, see the discounted products on the deals page, sign up and log in. They can also keep a cart that survives page refreshes and place an order through checkout.
+
+---
+
+## Features
+
+| | Feature | Details |
+|:---:|---|---|
+| 🔍 | **Search and filter** | Search by name, brand, category or description, filter by category, and share the URL |
+| 🛒 | **Persistent cart** | Survives refreshes, syncs across tabs, and shows a live item count in the navbar |
+| 📦 | **Checkout** | Shipping form, stock check and order confirmation, with cash on delivery |
+| 🔐 | **Authentication** | Sign up and log in, with bcrypt-hashed passwords and 7-day JWTs |
+| 🛡️ | **Server-side pricing** | The API looks up every price itself, so a client can't change what it pays |
+| ⭐ | **Reviews and ratings** | Posting a review recalculates the product's average rating |
+| 🔥 | **Deals** | Discount badge, with the deal price next to the original |
+| 📱 | **Responsive layout** | Product grids adapt from phones to wide screens |
+
+---
+
+## Screenshots
+
+Captured from the running app with the included sample data.
+
+### Browse and discover
+
+<table>
+  <tr>
+    <td width="50%" align="center"><b>Featured products</b><br /><img src="docs/screenshots/home-products.jpg" alt="Featured products grid on the home page" /></td>
+    <td width="50%" align="center"><b>Shop</b><br /><img src="docs/screenshots/shop.jpg" alt="Shop page with category filters" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Search results</b><br /><img src="docs/screenshots/search.jpg" alt="Search results for the word watch" /></td>
+    <td align="center"><b>Deals</b><br /><img src="docs/screenshots/deals.jpg" alt="Deals page with discount badges" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Product details</b><br /><img src="docs/screenshots/product.jpg" alt="Product page with price, quantity and add to cart" /></td>
+    <td align="center"><b>Reviews</b><br /><img src="docs/screenshots/reviews.jpg" alt="Customer reviews and the review form" /></td>
+  </tr>
+</table>
+
+### Cart to confirmed order
+
+<table>
+  <tr>
+    <td width="33%" align="center"><b>1. Cart popup</b><br /><img src="docs/screenshots/cart-popup.jpg" alt="Cart popup with two items" /></td>
+    <td width="33%" align="center"><b>2. Checkout</b><br /><img src="docs/screenshots/checkout.jpg" alt="Cart page with order summary and shipping form" /></td>
+    <td width="33%" align="center"><b>3. Confirmation</b><br /><img src="docs/screenshots/order-confirmed.jpg" alt="Order confirmation with order number and total" /></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>More screens: login, signup, about, 404 and mobile</b></summary>
+
+<br />
+
+<table>
+  <tr>
+    <td width="50%" align="center"><b>Login</b><br /><img src="docs/screenshots/login.jpg" alt="Login page" /></td>
+    <td width="50%" align="center"><b>Sign up</b><br /><img src="docs/screenshots/signup.jpg" alt="Sign up page" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>About</b><br /><img src="docs/screenshots/about.jpg" alt="About page" /></td>
+    <td align="center"><b>Custom 404</b><br /><img src="docs/screenshots/not-found.jpg" alt="Custom 404 page" /></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/mobile-home.jpg" alt="Home page on a phone" width="30%" />
+  <img src="docs/screenshots/mobile-shop.jpg" alt="Shop page on a phone" width="30%" />
+  <img src="docs/screenshots/mobile-product.jpg" alt="Product page on a phone" width="30%" />
+</p>
+
+</details>
+
+---
+
+## Architecture and flow
+
+### System architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser"]
+        UI["Next.js 15 pages<br/>React 19 + Tailwind"]
+        CTX["UserContext<br/>CartContext"]
+        LS[("localStorage<br/>token + cart")]
+        UI <--> CTX
+        CTX <--> LS
+    end
+
+    subgraph API["Express 5 API, port 5000"]
+        USER["/api/user<br/>signup, login"]
+        PROD["/api/products<br/>search, deals, reviews"]
+        AUTH{{"requireAuth<br/>verifies JWT"}}
+        ORD["/api/orders<br/>checkout, my orders"]
+        AUTH --> ORD
+    end
+
+    DB[("MongoDB<br/>via Mongoose 8")]
+
+    UI -- "Axios / JSON" --> USER
+    UI -- "Axios / JSON" --> PROD
+    UI -- "Bearer token" --> AUTH
+    USER --> DB
+    PROD --> DB
+    ORD --> DB
+```
+
+### Shopper journey
+
+```mermaid
+flowchart TD
+    A(["Open the store"]) --> B["Sign up or log in"]
+    B --> C{"How to browse?"}
+    C --> D["Shop and category filters"]
+    C --> E["Search"]
+    C --> F["Deals"]
+    D --> G["Product page"]
+    E --> G
+    G --> H["Add to cart"]
+    F --> H
+    H --> I["Review cart and quantities"]
+    I --> J["Enter shipping address"]
+    J --> K{"Logged in?"}
+    K -- "No" --> B
+    K -- "Yes" --> L["Place order"]
+    L --> M{"Items valid<br/>and in stock?"}
+    M -- "No" --> I
+    M -- "Yes" --> N(["Order confirmed"])
+```
+
+### What happens at checkout
+
+```mermaid
+sequenceDiagram
+    actor S as Shopper
+    participant W as Next.js cart page
+    participant A as requireAuth
+    participant O as Order route
+    participant D as MongoDB
+
+    S->>W: Click Place order
+    W->>A: POST /api/orders with Bearer token
+    A->>D: Find the token's user
+    alt Token missing or invalid
+        A-->>W: 401 Please log in
+    else Token valid
+        A->>O: Continue with req.user
+        O->>D: Look up each product or deal
+        alt Item unavailable or out of stock
+            O-->>W: 400 with the reason
+        else All items valid
+            O->>O: Total up database prices
+            O->>D: Save order, then reduce product stock
+            O-->>W: 201 Created
+            W->>W: Empty the cart
+            W-->>S: Show order confirmation
+        end
+    end
+```
+
+### Data model
+
+```mermaid
+erDiagram
+    USER ||--o{ ORDER : places
+    USER |o--o{ REVIEW : writes
+    PRODUCT ||--o{ REVIEW : receives
+    ORDER ||--|{ ORDER_ITEM : contains
+    PRODUCT |o--o{ ORDER_ITEM : "ordered as"
+    DEAL |o--o{ ORDER_ITEM : "ordered as"
+
+    USER {
+        ObjectId _id
+        string name
+        string email UK
+        string password "bcrypt hash"
+        string role "user or admin"
+    }
+    PRODUCT {
+        ObjectId _id
+        string name
+        string category
+        number price
+        number stock
+        number rating
+        number numReviews
+    }
+    DEAL {
+        ObjectId _id
+        string name
+        number originalPrice
+        number discountPercentage
+        number dealPrice
+        boolean isActive
+    }
+    REVIEW {
+        ObjectId _id
+        ObjectId userId FK
+        ObjectId productId FK
+        number rating "1 to 5"
+        string comment
+    }
+    ORDER {
+        ObjectId _id
+        ObjectId userId FK
+        object shippingAddress
+        string paymentMethod
+        number totalPrice
+        date createdAt
+    }
+    ORDER_ITEM {
+        ObjectId productId "product or deal id"
+        number quantity
+        number price
+    }
+```
 
 ---
 
@@ -92,6 +315,7 @@ Press **Ctrl+C** to stop both servers.
 .
 ├── run.sh                       # one-command install / seed / start
 ├── Dockerfile                   # Ubuntu + Node 22 image with deps preinstalled
+├── docs/screenshots/            # images used in this README
 └── Ecommerce/
     ├── shop-online-backend/     # Express REST API
     │   ├── server.js            # app entry: middleware, DB connect, routes
@@ -169,10 +393,10 @@ Press **Ctrl+C** to stop both servers.
 ### Frontend (`Ecommerce/shop-online-frontend`)
 
 - Every API call uses `process.env.NEXT_PUBLIC_API_BASE` (set in `.env.local`). Because it's a `NEXT_PUBLIC_` variable, its value is **baked in at build time**: if you change it, rebuild.
-- **Home**: an animated hero slider (Framer Motion) and a product grid that loads 10 products at a time.
+- **Home**: a hero slider with CSS transitions and a product grid that loads 10 more products as you scroll.
 - **Product page** (`/product/[id]`): shows details, stock and rating, lets you pick a quantity and add to the cart, and has a review list and review form.
 - **Deals** (`/deals`): shows the discounted price next to the original.
-- **Auth**: login stores the JWT in `localStorage`, and `UserContext` reads it on page load to show or hide Login/Logout.
+- **Auth**: the login and signup pages are animated with Framer Motion. Login stores the JWT in `localStorage`, and `UserContext` reads it on page load to show or hide Login/Logout.
 - **Shop and search** (`/list`): the navbar search box goes to `/list?name=<text>`, and the "Shop" link goes to `/list`. The page queries the API, so results cover every product, not just the ones already loaded. Category chips add `&category=<name>`, the URL is shareable, and "Load more" fetches 12 more products at a time.
 - **Cart**: `CartContext` saves the cart to `localStorage`, so it survives refreshes and stays in sync across tabs. The navbar badge shows the total number of items. The cart popup (`CartModal`) has +/- quantity buttons, and **View Cart** / **Checkout** open `/cart`.
 - **Checkout** (`/cart`): change quantities, enter a shipping address and click **Place order**. This sends the cart to `POST /api/orders` with the login token. On success, the page shows a confirmation and empties the cart. Payment is cash on delivery; there's no payment gateway.
@@ -221,7 +445,10 @@ Inside a container, `localhost` refers to the container itself, so `MONGO_URI` m
 - **The cart is saved per browser.** It's kept in `localStorage`, not in the database, so it doesn't follow you to another device. There's no "My orders" page yet; `GET /api/orders/mine` is ready for one.
 - **No online payment.** Orders are cash on delivery, and the Stripe packages are installed but not used yet.
 - **Reviews are anonymous.** The review route doesn't use `requireAuth`, so new reviews are stored with `userId: null`.
-- **The mobile menu** (`components/Menu.tsx`) still has placeholder links that all go to `/`.
+- **The mobile menu** (`components/Menu.tsx`) still has placeholder links that all go to `/`, so on a phone you need to type URLs such as `/login` or `/cart` directly.
+- **Footer links** to `/products`, `/categories/…`, `/faq` and `/returns` lead to the 404 page, because those pages don't exist yet.
+- **Missing images:** the seed data uses `shoes1.jpg` to `shoes4.jpg`, which aren't in `public/shoes/`, so those four products show no photo.
+- **Fixed navbar overlap:** on desktop it covers the top of the product and deals pages, including their headings.
 - **Unused pieces:** `api/auth/[...nextauth].js` isn't connected to Express.
 - **About the seed data:** prices are on different scales across categories (for example, makeup is around 1,299 and bags around 79.99), so mixed currencies show up side by side.
 
