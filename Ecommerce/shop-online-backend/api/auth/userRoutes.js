@@ -6,11 +6,18 @@ import jwt from "jsonwebtoken";
 
 const router = express.Router();
 
+// Only accept text, so a query object can never reach the database.
+const isText = (value) => typeof value === "string" && value.trim() !== "";
+
 // Signup Route
 router.post("/signup", async (req, res) => {
   try {
     console.log("Signup request received");
-    const { name, email, password } = req.body;
+    const { name, email, password } = req.body || {};
+
+    if (![name, email, password].every(isText)) {
+      return res.status(400).json({ message: "Name, email and password are required" });
+    }
 
     const userExists = await User.findOne({ email });
     if (userExists) {
@@ -33,10 +40,10 @@ router.post("/signup", async (req, res) => {
 // POST /api/user/login
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
     // Validate input
-    if (!email || !password) {
+    if (!isText(email) || !isText(password)) {
       return res.status(400).json({ message: "Email and password are required" });
     }
 
