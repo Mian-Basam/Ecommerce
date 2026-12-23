@@ -1,8 +1,10 @@
 // routes/productRoutes.js
 import express from "express";
+import mongoose from "mongoose";
 import Product from "../../models/Product.js";
 import Review from "../../models/Review.js";
 import Deal from "../../models/Deal.js";
+import { requireAuth } from "../../middleware/auth.js";
 
 const router = express.Router();
 
@@ -77,6 +79,10 @@ router.get("/products/deals", async (req, res) => {
 
 // GET /api/products/:id - single product with reviews
 router.get("/products/:id", async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(404).json({ message: "Product not found" });
+  }
+
   try {
     const product = await Product.findById(req.params.id);
 
@@ -96,15 +102,25 @@ router.get("/products/:id", async (req, res) => {
 });
 
 
-// POST /api/products/:id/reviews
-router.post("/products/:id/reviews", async (req, res) => {
-  const { rating, comment } = req.body;
+// POST /api/products/:id/reviews  (auth required)
+router.post("/products/:id/reviews", requireAuth, async (req, res) => {
+  const { rating, comment } = req.body || {};
   const productId = req.params.id;
+
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ message: "Rating must be a whole number from 1 to 5" });
+  }
+  if (typeof comment !== "string" || !comment.trim()) {
+    return res.status(400).json({ message: "Please write a comment" });
+  }
+  if (!mongoose.isValidObjectId(productId) || !(await Product.exists({ _id: productId }))) {
+    return res.status(404).json({ message: "Product not found" });
+  }
 
   try {
     // 1️⃣ Save new review
     const review = new Review({
-      userId: req.user?._id || null, // if you have auth middleware
+      userId: req.user._id,
       productId,
       rating,
       comment,
@@ -135,7 +151,3 @@ router.post("/products/:id/reviews", async (req, res) => {
 
 
 export default router;
-
-
-
-
