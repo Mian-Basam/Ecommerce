@@ -78,11 +78,18 @@ export default function ProductPage() {
       return;
     }
 
+    const token = localStorage.getItem("token");
+    if (!token) {
+      toast.error("Please log in to write a review");
+      return;
+    }
+
     try {
       setSubmitting(true);
       await axios.post(
         `${process.env.NEXT_PUBLIC_API_BASE}/api/products/${id}/reviews`,
-        { rating, comment }
+        { rating, comment },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
       toast.success("Review submitted successfully!");
       setRating(0);
@@ -90,7 +97,8 @@ export default function ProductPage() {
       fetchProduct();
     } catch (error) {
       console.error("Error submitting review", error);
-      toast.error("Failed to submit review");
+      const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+      toast.error(message || "Failed to submit review");
     } finally {
       setSubmitting(false);
     }
