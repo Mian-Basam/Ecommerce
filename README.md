@@ -24,6 +24,7 @@
 <summary><b>Table of contents</b></summary>
 
 - [Overview](#overview)
+- [Architecture and performance](#architecture-and-performance)
 - [Features](#features)
 - [Screenshots](#screenshots)
 - [Architecture and flow](#architecture-and-flow)
@@ -48,6 +49,21 @@ Shoppers can browse and search products, filter by category, open a product page
 
 ---
 
+## Architecture and performance
+
+I load-tested the API with 20,000 products, 60,000 reviews and 50,000 orders, then fixed what I found.
+
+| | Before | After |
+|---|---|---|
+| Items sold with 100 in stock, 50 buyers at a time | 487 | **100** |
+| Post a review, p95 | 252.9 ms | **11.9 ms** |
+| Product list, p95 | 508.7 ms | **38.7 ms** |
+| Product page, p95 | 394.8 ms | **68.5 ms** |
+
+Checkout and search times did not improve. **[Read the full review](docs/architecture-review.md)** for the causes, options, trade-offs and how to repeat the test.
+
+---
+
 ## Features
 
 | | Feature | Details |
@@ -57,7 +73,7 @@ Shoppers can browse and search products, filter by category, open a product page
 | 📦 | **Checkout** | Shipping form, stock check and order confirmation, with cash on delivery |
 | 🔐 | **Authentication** | Sign up and log in, with bcrypt-hashed passwords and 7-day JWTs |
 | 🛡️ | **Server-side pricing** | The API looks up every price itself, so a client can't change what it pays |
-| ⭐ | **Reviews and ratings** | Posting a review recalculates the product's average rating |
+| ⭐ | **Reviews and ratings** | Logged-in shoppers can rate a product, which updates its average rating |
 | 🔥 | **Deals** | Discount badge, with the deal price next to the original |
 | 📱 | **Responsive layout** | Product grids adapt from phones to wide screens |
 
@@ -318,7 +334,12 @@ Press **Ctrl+C** to stop both servers.
 ├── docs/screenshots/            # images used in this README
 └── Ecommerce/
     ├── shop-online-backend/     # Express REST API
-    │   ├── server.js            # app entry: middleware, DB connect, routes
+    │   ├── server.js            # connects to MongoDB and starts the API
+    │   ├── app.js               # middleware and routes
+    │   ├── services/
+    │   │   └── orderService.js  # checkout rules: prices, stock, orders
+    │   ├── test/                # API tests (npm test, needs MongoDB)
+    │   ├── bench/               # load test (npm run bench, needs MongoDB)
     │   ├── lib/
     │   │   ├── dbConnect.js     # mongoose.connect(MONGO_URI)
     │   │   └── dbInit.js        # seed script (users, products, deals, reviews)
@@ -374,7 +395,7 @@ Press **Ctrl+C** to stop both servers.
 | `GET` | `/api/products/categories` | Sorted list of the product categories that exist |
 | `GET` | `/api/products/deals` | All deals, each with `price` (original), `dealPrice` and `discountPercentage` |
 | `GET` | `/api/products/:id` | `{ product, reviews }`. Each review includes the reviewer's name |
-| `POST` | `/api/products/:id/reviews` | Body: `{ rating, comment }`. Saves the review and updates the product's average `rating` and `numReviews` |
+| `POST` | `/api/products/:id/reviews` | Body: `{ rating, comment }`. Needs a login. Saves the review and updates the product's average `rating` and `numReviews` |
 | `POST` | `/api/orders` 🔒 | Body: `{ items: [{ id, quantity }], shippingAddress: { address, city, postalCode, country } }`. The server looks up each price itself (the product price, or `dealPrice` for a deal) and ignores any price the client sends. It checks stock, saves the order and lowers product stock. Returns the order |
 | `GET` | `/api/orders/mine` 🔒 | The logged-in user's orders, newest first |
 
@@ -444,7 +465,6 @@ Inside a container, `localhost` refers to the container itself, so `MONGO_URI` m
 
 - **The cart is saved per browser.** It's kept in `localStorage`, not in the database, so it doesn't follow you to another device. There's no "My orders" page yet; `GET /api/orders/mine` is ready for one.
 - **No online payment.** Orders are cash on delivery, and the Stripe packages are installed but not used yet.
-- **Reviews are anonymous.** The review route doesn't use `requireAuth`, so new reviews are stored with `userId: null`.
 - **The mobile menu** (`components/Menu.tsx`) still has placeholder links that all go to `/`, so on a phone you need to type URLs such as `/login` or `/cart` directly.
 - **Footer links** to `/products`, `/categories/…`, `/faq` and `/returns` lead to the 404 page, because those pages don't exist yet.
 - **Missing images:** the seed data uses `shoes1.jpg` to `shoes4.jpg`, which aren't in `public/shoes/`, so those four products show no photo.
