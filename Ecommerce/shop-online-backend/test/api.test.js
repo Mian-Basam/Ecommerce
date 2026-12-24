@@ -137,3 +137,13 @@ test("reviews need a login and a valid rating, then update the average", async (
   assert.equal(data.product.rating, 4);
   assert.equal(data.reviews[0].userId.name, account.name);
 });
+
+test("simultaneous reviews all count towards the average", async () => {
+  const token = await logIn();
+  const path = "/api/products/" + product.id + "/reviews";
+  const ratings = [1, 2, 3, 4, 5, 5, 5, 5];
+  await Promise.all(ratings.map((rating) => call("POST", path, { body: { rating, comment: "Fine" }, token })));
+  const saved = await Product.findById(product.id);
+  assert.equal(saved.numReviews, 8);
+  assert.ok(Math.abs(saved.rating - 3.75) < 1e-9);
+});

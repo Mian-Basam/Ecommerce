@@ -118,7 +118,6 @@ router.post("/products/:id/reviews", requireAuth, async (req, res) => {
   }
 
   try {
-    // 1️⃣ Save new review
     const review = new Review({
       userId: req.user._id,
       productId,
@@ -128,16 +127,21 @@ router.post("/products/:id/reviews", requireAuth, async (req, res) => {
 
     await review.save();
 
-    // 2️⃣ Recalculate product average rating
-    const reviews = await Review.find({ productId });
-    const avgRating =
-      reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
-
-    // 3️⃣ Update product rating & numReviews
-    await Product.findByIdAndUpdate(productId, {
-      rating: avgRating,
-      numReviews: reviews.length,
-    });
+    // Update the average from the stored rating and count, as one step in the database.
+    // Reading every review again gets slower with each review, and can lose simultaneous ones.
+    await Product.updateOne({ _id: productId }, [
+      {
+        $set: {
+          rating: {
+            $divide: [
+              { $add: [{ $multiply: ["$rating", "$numReviews"] }, rating] },
+              { $add: ["$numReviews", 1] },
+            ],
+          },
+          numReviews: { $add: ["$numReviews", 1] },
+        },
+      },
+    ]);
 
     res.status(201).json(review);
   } catch (error) {
