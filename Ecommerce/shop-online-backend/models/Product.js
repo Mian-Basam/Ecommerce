@@ -14,4 +14,7 @@ const productSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+// Product list: newest first, with _id to break ties
+productSchema.index({ createdAt: -1, _id: -1 });
+
 export default mongoose.models.Product || mongoose.model("Product", productSchema);
