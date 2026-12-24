@@ -89,6 +89,25 @@ test("checkout needs a login and enough stock", async () => {
   assert.equal((await Product.findById(product.id)).stock, 5);
 });
 
+test("simultaneous orders can't sell more than is in stock", async () => {
+  const token = await logIn();
+  const body = { items: [{ id: product.id, quantity: 1 }], shippingAddress: address };
+  const orders = await Promise.all(Array.from({ length: 20 }, () => call("POST", "/api/orders", { body, token })));
+  assert.equal(orders.filter((o) => o.status === 201).length, 5);
+  assert.equal((await Product.findById(product.id)).stock, 0);
+});
+
+test("a failed checkout returns the stock it had taken", async () => {
+  const token = await logIn();
+  const other = await Product.create({ name: "Mirror", price: 3, stock: 4 });
+  // Together the two lines ask for more mirrors than exist, but each line alone looks fine.
+  const items = [{ id: product.id, quantity: 1 }, { id: other.id, quantity: 3 }, { id: other.id, quantity: 3 }];
+  const { status } = await call("POST", "/api/orders", { body: { items, shippingAddress: address }, token });
+  assert.equal(status, 400);
+  assert.equal((await Product.findById(product.id)).stock, 5);
+  assert.equal((await Product.findById(other.id)).stock, 4);
+});
+
 test("reviews need a login and a valid rating, then update the average", async () => {
   const path = "/api/products/" + product.id + "/reviews";
   const review = { rating: 4, comment: "Good colour" };
