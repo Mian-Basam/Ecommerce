@@ -7,31 +7,39 @@ import Product from "../models/Product.js";
 // A problem the customer can fix. The route turns it into a 400 response.
 export class CheckoutError extends Error {}
 
+const findByIds = async (Model, ids) => {
+  const docs = await Model.find({ _id: { $in: ids } });
+  return new Map(docs.map((doc) => [doc.id, doc]));
+};
+
 // Look up the current price of every item, so the client can't change what it pays.
 async function priceItems(items) {
-  const priced = [];
-  for (const { id, quantity: requested } of items) {
-    const quantity = parseInt(requested);
-    if (!mongoose.isValidObjectId(id) || !(quantity >= 1)) {
-      throw new CheckoutError("Invalid cart item");
-    }
+  const cart = items.map((item) => ({ id: String(item?.id), quantity: parseInt(item?.quantity) }));
+  if (cart.some(({ id, quantity }) => !mongoose.isObjectIdOrHexString(id) || !(quantity >= 1))) {
+    throw new CheckoutError("Invalid cart item");
+  }
 
-    const product = await Product.findById(id);
+  // One query for all products, plus one for deals only if the cart has any.
+  const ids = cart.map(({ id }) => id.toLowerCase());
+  const products = await findByIds(Product, ids);
+  const otherIds = ids.filter((id) => !products.has(id));
+  const deals = otherIds.length > 0 ? await findByIds(Deal, otherIds) : new Map();
+
+  return cart.map(({ quantity }, i) => {
+    const product = products.get(ids[i]);
     if (product) {
       if (product.stock < quantity) {
         throw new CheckoutError(`Only ${product.stock} left of ${product.name}`);
       }
-      priced.push({ productId: product._id, quantity, price: product.price, tracksStock: true });
-      continue;
+      return { productId: product._id, quantity, price: product.price, tracksStock: true };
     }
 
-    const deal = await Deal.findById(id);
+    const deal = deals.get(ids[i]);
     if (!deal?.isActive) {
       throw new CheckoutError("An item in your cart is no longer available");
     }
-    priced.push({ productId: deal._id, quantity, price: deal.dealPrice, tracksStock: false });
-  }
-  return priced;
+    return { productId: deal._id, quantity, price: deal.dealPrice, tracksStock: false };
+  });
 }
 
 const changeStock = ({ productId }, amount, condition = {}) =>
