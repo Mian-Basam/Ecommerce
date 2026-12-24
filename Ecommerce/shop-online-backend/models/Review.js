@@ -9,4 +9,7 @@ const reviewSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+// Product page: one product's reviews, newest first
+reviewSchema.index({ productId: 1, createdAt: -1 });
+
 export default mongoose.models.Review || mongoose.model("Review", reviewSchema);
