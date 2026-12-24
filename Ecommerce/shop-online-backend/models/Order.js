@@ -25,4 +25,7 @@ const orderSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+// "My orders": one customer's orders, newest first
+orderSchema.index({ userId: 1, createdAt: -1 });
+
 export default mongoose.models.Order || mongoose.model("Order", orderSchema);

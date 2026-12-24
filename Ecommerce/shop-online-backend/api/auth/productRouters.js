@@ -39,10 +39,11 @@ router.get("/products", async (req, res) => {
       filter.category = new RegExp(`^${escapeRegex(category)}$`, "i");
     }
 
-    const products = await Product.find(filter)
-    .sort({ createdAt: -1, _id: -1 }) 
-    .skip(skip)
-    .limit(limit);
+    const query = Product.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit);
+    // Following the date index makes rare searches about twice as slow, because every product
+    // is fetched one by one. Reading the collection in order keeps search time predictable.
+    if (search) query.hint({ $natural: 1 });
+    const products = await query;
 
     res.status(200).json(products);
   } catch (err) {
