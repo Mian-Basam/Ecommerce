@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 process.env.JWT_SECRET = "test-secret";
 const { default: app } = await import("../app.js");
 const { default: Product } = await import("../models/Product.js");
+const { default: Deal } = await import("../models/Deal.js");
 
 const address = { address: "1 Main St", city: "Lahore", postalCode: "54000", country: "Pakistan" };
 const account = { name: "Test User", email: "test@example.com", password: "a-long-password" };
@@ -87,6 +88,23 @@ test("checkout needs a login and enough stock", async () => {
   assert.equal((await call("POST", "/api/orders", { body })).status, 401);
   assert.equal((await call("POST", "/api/orders", { body, token: await logIn() })).status, 400);
   assert.equal((await Product.findById(product.id)).stock, 5);
+});
+
+test("a cart can mix products and deals, but not unknown items", async () => {
+  const token = await logIn();
+  const deal = await Deal.create({
+    name: "Perfume", brand: "Brand", category: "makeup", description: "Deal", image: "/deal.jpg",
+    originalPrice: 40, discountPercentage: 25, dealPrice: 30,
+  });
+  const order = (ids) => ({
+    token,
+    body: { items: ids.map((id) => ({ id, quantity: 1 })), shippingAddress: address },
+  });
+  const mixed = await call("POST", "/api/orders", order([deal.id, product.id]));
+  assert.equal(mixed.data.totalPrice, 42.5);
+  const unknown = new mongoose.Types.ObjectId().toString();
+  assert.equal((await call("POST", "/api/orders", order([product.id, unknown]))).status, 400);
+  assert.equal((await call("POST", "/api/orders", order(["not-an-id"]))).status, 400);
 });
 
 test("simultaneous orders can't sell more than is in stock", async () => {
